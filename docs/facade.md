@@ -49,8 +49,8 @@ Every exception the package throws implements `ExeQue\Mosparo\Exceptions\Mosparo
 
 | Exception | When |
 | --- | --- |
-| `ConnectionFailed` | mosparo cannot be reached. |
-| `RequestFailed` | mosparo refuses the request or answers something unexpected. `debugInformation` holds what mosparo adds in its debug mode. |
+| `ConnectionFailed` | mosparo cannot be reached, or does not answer in time. |
+| `RequestFailed` | mosparo refuses the request or answers something unexpected. |
 | `UnknownProject` | A project name that is not configured. |
 | `UnknownTokenSet` | A token set that is not configured as two names, given to `ValidMosparo::for()`. |
 | `IncompleteProject` | An enabled project without its host, uuid or a key, or with a host that has a path. |

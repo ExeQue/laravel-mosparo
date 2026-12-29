@@ -9,9 +9,11 @@ use ExeQue\Mosparo\Exceptions\RequestFailed;
 use ExeQue\Mosparo\Exceptions\UnknownProject;
 use ExeQue\Mosparo\Facades\Mosparo;
 use ExeQue\Mosparo\Project;
+use GuzzleHttp\Exception\ResponseTimeoutException;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
+use Mosparo\ApiClient\Exception as ClientException;
 
 function newsletterProject(array $overrides = []): void
 {
@@ -69,6 +71,13 @@ describe('sharing settings between projects', function () {
         expect(Mosparo::host())->toBe('https://mosparo.example');
     });
 
+    it('hands out mosparo\'s own client, set up with the project\'s client arguments', function () {
+        $requests = mosparoApi(['/api/v1/statistic/by-date' => ['error' => true, 'errorMessage' => 'Not allowed']]);
+
+        expect(fn () => Mosparo::client()->getStatisticByDate())->toThrow(ClientException::class, 'Not allowed')
+            ->and($requests)->toHaveCount(1);
+    });
+
     it('merges a project\'s client arguments over the shared ones', function () {
         config()->set('mosparo.client_arguments', ['timeout' => 10, 'verify' => false]);
         newsletterProject(['client_arguments' => ['timeout' => 3]]);
@@ -105,7 +114,7 @@ describe('switching it off', function () {
 });
 
 describe('a host with a path', function () {
-    it('throws, as mosparo\'s API lives at the root of the host', function () {
+    it('throws, as mosparo refuses the signature of such a request', function () {
         config()->set('mosparo.projects.default.host', 'https://example.com/mosparo');
 
         expect(fn () => Mosparo::verify([], 'submit', 'validation'))
@@ -179,6 +188,50 @@ describe('checking a submission', function () {
 
         Exceptions::assertReported(ConnectionFailed::class);
     });
+
+    it('fails and reports a refused connection', function () {
+        Exceptions::fake();
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        config()->set('mosparo.projects.default.host', 'http://'.stream_socket_get_name($server, false));
+        fclose($server);
+
+        expect(Mosparo::passes(['email' => 'ada@example.com'], 'submit', 'validation', []))->toBeFalse();
+
+        Exceptions::assertReported(ConnectionFailed::class);
+    });
+
+    it('fails and reports when mosparo does not answer in time', function () {
+        Exceptions::fake();
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        config()->set('mosparo.projects.default.host', 'http://'.stream_socket_get_name($server, false));
+        config()->set('mosparo.projects.default.client_arguments', ['timeout' => 0.1]);
+
+        expect(Mosparo::passes(['email' => 'ada@example.com'], 'submit', 'validation', []))->toBeFalse();
+
+        Exceptions::assertReported(ConnectionFailed::class);
+    });
+
+    it('fails and reports when an answer stops halfway', function () {
+        Exceptions::fake();
+        config()->set('mosparo.projects.default.client_arguments.handler', fn ($request) => Create::rejectionFor(
+            new ResponseTimeoutException('Timed out', $request, new Response(200)),
+        ));
+
+        expect(Mosparo::passes(['email' => 'ada@example.com'], 'submit', 'validation', []))->toBeFalse();
+
+        Exceptions::assertReported(ConnectionFailed::class);
+    })->skip(fn () => ! class_exists(ResponseTimeoutException::class), 'Guzzle 7 reports every timeout as a failed connection.');
+
+    it('fails and reports an error status, whatever the answer says', function (int $status) {
+        Exceptions::fake();
+        config()->set('mosparo.projects.default.client_arguments.handler', fn () => Create::promiseFor(
+            new Response($status, [], '{"valid":true,"errorMessage":"Broken"}'),
+        ));
+
+        expect(Mosparo::passes(['email' => 'ada@example.com'], 'submit', 'validation', []))->toBeFalse();
+
+        Exceptions::assertReported(fn (RequestFailed $exception): bool => str_contains($exception->getMessage(), "{$status}, Error message: Broken"));
+    })->with([401, 500]);
 
     it('fails and reports when mosparo answers nonsense', function () {
         Exceptions::fake();

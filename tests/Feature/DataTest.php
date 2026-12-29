@@ -71,14 +71,14 @@ describe('statistics', function () {
     });
 
     it('throws when mosparo refuses', function () {
-        mosparoApi(['/api/v1/statistic/by-date' => ['error' => true, 'errorMessage' => 'Not allowed', 'debugInformation' => ['why' => 'key']]]);
+        mosparoApi(['/api/v1/statistic/by-date' => ['error' => true, 'errorMessage' => 'Not allowed']]);
 
         try {
             Mosparo::statistics();
         } catch (RequestFailed $exception) {
             expect($exception)->toBeInstanceOf(MosparoException::class)
                 ->getMessage()->toBe('mosparo refused the request for the project [default]: Not allowed')
-                ->debugInformation->toBe(['why' => 'key']);
+                ->debugInformation->toBeNull();
 
             return;
         }
@@ -96,10 +96,9 @@ describe('statistics', function () {
         config()->set('mosparo.projects.default.client_arguments.handler', fn ($request) => GuzzleHttp\Promise\Create::promiseFor(
             new GuzzleHttp\Psr7\Response(401, [], '{"error":true,"errorMessage":"Unauthorized"}'),
         ));
-        config()->set('mosparo.projects.default.client_arguments.http_errors', true);
 
         Mosparo::statistics();
-    })->throws(RequestFailed::class, 'mosparo refused the request for the project [default]');
+    })->throws(RequestFailed::class, 'mosparo refused the request for the project [default]: The request to mosparo returned an error. HTTP status code: 401, Error message: Unauthorized');
 
     it('throws when mosparo cannot be reached', function () {
         mosparoIsUnreachable();
@@ -129,6 +128,15 @@ describe('rule packages', function () {
             ));
     });
 
+    it('reads a rule without a description or a count of its items', function () {
+        $response = rulesResponse();
+        $response['rules'][0]['description'] = null;
+        $response['rules'][0]['numberOfItems'] = null;
+        mosparoApi(['/api/v1/rule-package/3/rules' => $response]);
+
+        expect(Mosparo::rulePackageRules(3)->rules[0])->description->toBeNull()->numberOfItems->toBeNull();
+    });
+
     it('reads a page of the items of a rule', function () {
         mosparoApi(['/api/v1/rule-package/3/rules/7/rule-items' => [
             'result' => true, 'page' => 2, 'totalPages' => 2,
@@ -153,6 +161,19 @@ describe('rule packages', function () {
         $target->rewind();
 
         expect($target->fread(100))->toBe('abc123')->and($bytes)->toBe([6]);
+    });
+
+    it('streams the answer rather than holding it in memory', function () {
+        $options = [];
+        config()->set('mosparo.projects.default.client_arguments.handler', function ($request, array $given) use (&$options) {
+            $options = $given;
+
+            return GuzzleHttp\Promise\Create::promiseFor(new GuzzleHttp\Psr7\Response(200, [], '###END'));
+        });
+
+        Mosparo::streamRulePackageHashIndex(3, new SplTempFileObject());
+
+        expect($options['stream'])->toBeTrue();
     });
 
     it('lets an exception from the progress callback through as it is', function () {

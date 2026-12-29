@@ -34,7 +34,8 @@ $page = Mosparo::rulePackageRules(rulePackageId: 3, page: 1);
 foreach ($page->rules as $rule) {
     $rule->name;              // string
     $rule->type;              // string
-    $rule->numberOfItems;     // int
+    $rule->description;       // ?string
+    $rule->numberOfItems;     // ?int, null when mosparo has not counted them yet
     $rule->spamRatingFactor;  // float
     $rule->updatedAt;         // ?CarbonImmutable
 }

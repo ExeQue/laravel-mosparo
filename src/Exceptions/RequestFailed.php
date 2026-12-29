@@ -14,11 +14,12 @@ use Throwable;
 class RequestFailed extends RuntimeException implements MosparoException
 {
     /**
-     * @param array<string, mixed>|null $debugInformation Details mosparo adds in its debug mode.
+     * @param array<string, mixed>|null $debugInformation Always null: mosparo's API client no longer hands it over.
      */
     public function __construct(
         string $message,
         ?Throwable $previous = null,
+        /** @deprecated Always null. */
         public readonly ?array $debugInformation = null,
     ) {
         parent::__construct($message, 0, $previous);
@@ -29,7 +30,6 @@ class RequestFailed extends RuntimeException implements MosparoException
         return new self(
             "mosparo refused the request for the project [{$project}]: {$previous->getMessage()}",
             $previous,
-            $previous->getDebugInformation(),
         );
     }
 

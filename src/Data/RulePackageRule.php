@@ -17,8 +17,8 @@ final readonly class RulePackageRule
         public string $uuid,
         public string $type,
         public string $name,
-        public string $description,
-        public int $numberOfItems,
+        public ?string $description,
+        public ?int $numberOfItems,
         public float $spamRatingFactor,
         public ?CarbonImmutable $updatedAt,
         public string $listRoute,
@@ -26,7 +26,7 @@ final readonly class RulePackageRule
     }
 
     /**
-     * @param array{id: int, uuid: string, type: string, name: string, description: string, numberOfItems: int, spamRatingFactor: float, updatedAt: ?string, listRoute: string} $rule
+     * @param array{id: int, uuid: string, type: string, name: string, description: ?string, numberOfItems: ?int, spamRatingFactor: float, updatedAt: ?string, listRoute: string} $rule
      */
     public static function fromArray(array $rule): self
     {
@@ -44,7 +44,7 @@ final readonly class RulePackageRule
     }
 
     /**
-     * @return array{id: int, uuid: string, type: string, name: string, description: string, numberOfItems: int, spamRatingFactor: float, updatedAt: ?string, listRoute: string}
+     * @return array{id: int, uuid: string, type: string, name: string, description: ?string, numberOfItems: ?int, spamRatingFactor: float, updatedAt: ?string, listRoute: string}
      */
     public function toArray(): array
     {

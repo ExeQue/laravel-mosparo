@@ -72,7 +72,6 @@ class FakeProject extends Project
             $accepted,
             array_map(fn (): FieldStatus => $status, FormData::prepare($formData)),
             [],
-            null,
         );
     }
 
