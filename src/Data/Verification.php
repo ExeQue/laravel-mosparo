@@ -17,14 +17,15 @@ final readonly class Verification
      * @param bool $valid What mosparo answered, before the signature is checked.
      * @param array<string, FieldStatus> $fields The status of every field mosparo checked.
      * @param list<array<string, mixed>> $issues What mosparo found wrong.
-     * @param array<string, mixed>|null $debugInformation Details mosparo adds in its debug mode.
+     * @param array<string, mixed>|null $debugInformation Always null: mosparo's API client no longer hands it over.
      */
     public function __construct(
         public bool $submittable,
         public bool $valid,
         public array $fields,
         public array $issues,
-        public ?array $debugInformation,
+        /** @deprecated Always null. */
+        public ?array $debugInformation = null,
     ) {
     }
 
@@ -38,7 +39,6 @@ final readonly class Verification
                 $result->getVerifiedFields(),
             ),
             array_values($result->getIssues()),
-            $result->getDebugInformation(),
         );
     }
 
